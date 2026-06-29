@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -22,6 +23,10 @@ from providers.exceptions import ProviderError
 from .admin_routes import router as admin_router
 from .routes import router
 from .runtime import AppRuntime, startup_failure_message
+# --- NOVAS ROTAS INTEGRADAS (SaaS GGMAX) ---
+from .auth_routes import router as auth_router
+from .chat_routes import router as chat_saas_router
+from .licenca_admin_routes import router as licenca_admin_router
 from .validation_log import summarize_request_validation_body
 
 
@@ -30,6 +35,10 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     runtime = AppRuntime.for_app(app, settings=get_settings())
     await runtime.startup()
+    # Cria as tabelas do SaaS automaticamente no PostgreSQL real ao iniciar
+    from .database import Base, engine
+    from . import db_models
+    Base.metadata.create_all(bind=engine)
 
     yield
 
@@ -69,6 +78,10 @@ class GracefulLifespanApp:
                     )
                     return
                 startup_complete = True
+                # Cria as tabelas do SaaS automaticamente no PostgreSQL real ao iniciar
+                from .database import Base, engine
+                from . import db_models  # garante que as tabelas são registradas
+                Base.metadata.create_all(bind=engine)
                 await send({"type": "lifespan.startup.complete"})
                 continue
 
@@ -98,6 +111,14 @@ def create_app(*, lifespan_enabled: bool = True) -> FastAPI:
         app_kwargs["lifespan"] = lifespan
     app = FastAPI(**app_kwargs)
 
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:3001"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
     @app.middleware("http")
     async def trace_http_correlation(request: Request, call_next):
         """Attach HTTP identifiers and optional Claude session id to logs."""
@@ -113,6 +134,10 @@ def create_app(*, lifespan_enabled: bool = True) -> FastAPI:
     # Register routes
     app.include_router(admin_router)
     app.include_router(router)
+    # --- REGISTRO DAS NOVAS ROTAS NO FASTAPI ---
+    app.include_router(auth_router)
+    app.include_router(chat_saas_router)
+    app.include_router(licenca_admin_router)
 
     # Exception handlers
     @app.exception_handler(RequestValidationError)
