@@ -113,7 +113,11 @@ def create_app(*, lifespan_enabled: bool = True) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:3001"],  # Definindo explicitamente a origem
+        allow_origins=[
+            "http://localhost:3001",
+            "https://aclp-frontend.vercel.app",
+            "https://aclp-frontend-7nzhpdlfw-ggmaxclaude-9894s-projects.vercel.app",
+        ],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
