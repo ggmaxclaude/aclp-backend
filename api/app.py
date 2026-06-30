@@ -113,7 +113,7 @@ def create_app(*, lifespan_enabled: bool = True) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Mudamos de ["http://localhost:3001"] para ["*"]
+        allow_origins=["http://localhost:3001"],  # Definindo explicitamente a origem
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
