@@ -83,8 +83,8 @@ async def enviar_mensagem_chat(
         if resposta_ia.status_code != 200:
             raise HTTPException(status_code=502, detail="Erro na API parceira de IA.")
         texto_resposta_ia = resposta_ia.json()["choices"][0]["message"]["content"]
-    except httpx.RequestError as e:
-        raise HTTPException(status_code=500, detail=f"Erro interno de comunicação: {type(e).__name__}: {str(e)}")
+    except httpx.RequestError:
+        raise HTTPException(status_code=500, detail="Erro ao se comunicar com o provedor de IA. Tente novamente.")
 
     # Salva resposta da IA
     nova_mensagem_ia = models.HistoricoConversa(
