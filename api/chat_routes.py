@@ -1,7 +1,12 @@
 import os
 import httpx
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -13,7 +18,9 @@ NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com
 
 
 @router.post("/enviar", response_model=schemas.MensagemHistorico)
+@limiter.limit("10/minute")
 async def enviar_mensagem_chat(
+    request: Request,
     dados: schemas.MensagemEnviar,
     email_usuario: str = Depends(auth_utils.get_usuario_atual),
     db: Session = Depends(get_db)

@@ -1,11 +1,16 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 
 from .database import get_db
 from . import db_models as models, schemas, auth_utils
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
+
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("/cadastro", response_model=schemas.UsuarioPerfil, status_code=status.HTTP_201_CREATED)
@@ -25,7 +30,8 @@ def cadastrar_usuario(usuario: schemas.UsuarioCadastro, db: Session = Depends(ge
 
 
 @router.post("/login", response_model=schemas.Token)
-def login_usuario(usuario: schemas.UsuarioLogin, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def login_usuario(request: Request, usuario: schemas.UsuarioLogin, db: Session = Depends(get_db)):
     db_usuario = db.query(models.Usuario).filter(models.Usuario.email == usuario.email).first()
     if not db_usuario or not auth_utils.verificar_senha(usuario.senha, db_usuario.senha_hash):
         raise HTTPException(status_code=400, detail="E-mail ou senha incorretos.")
